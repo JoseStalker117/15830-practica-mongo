@@ -1,0 +1,13 @@
+services:
+  mongodb:
+    image: mongo:6.0
+    ports:
+      - 2700:27017
+    volumes:
+      - ./mongo-init:/docker-entrypoint-initdb.d
+  dotnet-app:
+    image: mcr.microsoft.com/dotnet/sdk:8.0
+    working_dir: /src
+    volumes:
+      - .:/src
+    command: tail -f /dev/null
