@@ -1,13 +1,87 @@
+version: '3.8'
+
 services:
+  # MongoDB Service
   mongodb:
     image: mongo:6.0
+    container_name: reto_mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: retodb
     ports:
-      - 2700:27017
+      - "27017:27017"
     volumes:
+      - mongodb_data:/data/db
       - ./mongo-init:/docker-entrypoint-initdb.d
-  dotnet-app:
-    image: mcr.microsoft.com/dotnet/sdk:8.0
-    working_dir: /src
-    volumes:
-      - .:/src
-    command: tail -f /dev/null
+    networks:
+      - reto_network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # RetoSeguridadConsole Service
+  reto-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: reto_seguridad_app
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      # MongoDB Connection
+      mongoConn: mongodb://admin:admin123@mongodb:27017
+      dbName: retodb
+      
+      # Encryption Keys (change these in production!)
+      ENCRYPTION_KEY: ProductionKey32CharactersLong123456
+      ENCRYPTION_IV: ProductionIV16Chars
+      
+      # ASP.NET Core
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5000
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - reto_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # MongoDB Express (Optional - Web UI for MongoDB)
+  mongo-express:
+    image: mongo-express:latest
+    container_name: reto_mongo_express
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: admin
+      ME_CONFIG_MONGODB_ADMINPASSWORD: admin123
+      ME_CONFIG_MONGODB_URL: mongodb://admin:admin123@mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin123
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - reto_network
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  reto_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

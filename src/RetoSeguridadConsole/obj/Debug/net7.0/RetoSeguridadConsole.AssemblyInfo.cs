@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("RetoSeguridadConsole")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+344a6d5a83792a1f463b1e8e3ecbe11b37e187f7")]
 [assembly: System.Reflection.AssemblyProductAttribute("RetoSeguridadConsole")]
 [assembly: System.Reflection.AssemblyTitleAttribute("RetoSeguridadConsole")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

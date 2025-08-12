@@ -1,0 +1,124 @@
+version: '3.8'
+
+services:
+  # MongoDB Service (Development)
+  mongodb:
+    image: mongo:6.0
+    container_name: reto_mongodb_dev
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: retodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data_dev:/data/db
+      - ./mongo-init:/docker-entrypoint-initdb.d
+    networks:
+      - reto_network_dev
+    command: mongod --auth --bind_ip_all
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # RetoSeguridadConsole Service (Development)
+  reto-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: build-env  # Use build stage for development
+    container_name: reto_seguridad_app_dev
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+      - "5001:5001"  # Additional port for debugging
+    environment:
+      # MongoDB Connection
+      mongoConn: mongodb://admin:admin123@mongodb:27017
+      dbName: retodb
+      
+      # Encryption Keys (Development)
+      ENCRYPTION_KEY: DevKey32CharactersLong123456789
+      ENCRYPTION_IV: DevIV16Chars123
+      
+      # ASP.NET Core (Development)
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5000;https://+:5001
+      ASPNETCORE_HTTPS_PORT: 5001
+      
+      # Debugging
+      DOTNET_USE_POLLING_FILE_WATCHER: 1
+      DOTNET_EnableDiagnostics: 1
+    volumes:
+      - .:/app
+      - /app/bin
+      - /app/obj
+    working_dir: /app/src/RetoSeguridadConsole
+    command: dotnet watch run --urls "http://0.0.0.0:5000;https://0.0.0.0:5001"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - reto_network_dev
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # MongoDB Express (Development)
+  mongo-express:
+    image: mongo-express:latest
+    container_name: reto_mongo_express_dev
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: admin
+      ME_CONFIG_MONGODB_ADMINPASSWORD: admin123
+      ME_CONFIG_MONGODB_URL: mongodb://admin:admin123@mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin123
+      ME_CONFIG_OPTIONS_EDITORTHEME: default
+      ME_CONFIG_SITE_BASEURL: /
+      ME_CONFIG_SITE_COLORDISABLE: false
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - reto_network_dev
+
+  # Redis (Optional - for caching in development)
+  redis:
+    image: redis:7-alpine
+    container_name: reto_redis_dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data_dev:/data
+    networks:
+      - reto_network_dev
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  mongodb_data_dev:
+    driver: local
+  redis_data_dev:
+    driver: local
+
+networks:
+  reto_network_dev:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16
